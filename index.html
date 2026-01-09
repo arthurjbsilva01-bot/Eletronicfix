@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="pt-br" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EletronicFix ERP | PRO</title>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.4.19/dist/full.min.css" rel="stylesheet" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        :root { --p: 179 242 77; --s: 249 115 22; }
+        body { background-color: #f8fafc; font-family: 'Inter', sans-serif; color: #1e293b; }
+        .sidebar-bg { background-color: #0f172a; }
+        .sidebar-active { background-color: #1e293b !important; color: #b3f24d !important; border-left: 6px solid #b3f24d; border-radius: 0 !important; }
+        .page-section { display: none; }
+        .page-section.active { display: block; }
+        .btn-fix { background-color: #b3f24d; color: #0f172a; border: none; font-weight: 900; }
+        .btn-fix:hover { background-color: #a2db45; }
+    </style>
+</head>
+<body>
+
+    <div class="drawer lg:drawer-open">
+        <input id="my-drawer" type="checkbox" class="drawer-toggle" />
+        
+        <div class="drawer-content flex flex-col">
+            <div class="lg:hidden navbar bg-slate-900 text-white flex justify-between px-4">
+                <span class="font-black italic text-xl text-[#b3f24d]">EletronicFix</span>
+                <label for="my-drawer" class="btn btn-ghost drawer-button">☰</label>
+            </div>
+
+            <main class="p-4 md:p-10">
+                <section id="sec-dash" class="page-section active">
+                    <h1 class="text-3xl font-black mb-10 text-slate-800 uppercase italic">Painel de Controle</h1>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
+                        <div class="stats shadow-xl p-6 bg-white border-t-8 border-orange-500 cursor-pointer" onclick="switchPage('sec-os')">
+                            <div class="stat">
+                                <div class="stat-title text-orange-600 font-black uppercase text-xs text-slate-400">O.S EM ABERTO</div>
+                                <div class="stat-value text-orange-600" id="dash-abertas">0</div>
+                            </div>
+                        </div>
+                        <div class="stats shadow-xl p-6 bg-white border-t-8 border-[#b3f24d] cursor-pointer" onclick="switchPage('sec-os')">
+                            <div class="stat">
+                                <div class="stat-title text-[#b3f24d] font-black uppercase text-xs text-slate-400">O.S FINALIZADAS</div>
+                                <div class="stat-value text-slate-800" id="dash-finalizadas">0</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="sec-clientes" class="page-section">
+                    <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+                        <h1 class="text-2xl font-black uppercase italic w-full">Gestão de Clientes</h1>
+                        <input type="text" placeholder="🔍 Filtrar por nome..." class="input input-bordered w-full md:w-64" onkeyup="filtrarTabela('lista-clientes', this.value)">
+                        <button class="btn btn-fix px-8" onclick="prepararNovoCliente()">+ NOVO CLIENTE</button>
+                    </div>
+                    <div class="bg-white rounded-2xl shadow-xl border overflow-x-auto">
+                        <table class="table w-full">
+                            <thead><tr class="bg-slate-900 text-[#b3f24d] font-black italic"><th>ID</th><th>NOME DO CLIENTE</th><th>CONTATO</th><th class="text-center">AÇÕES</th></tr></thead>
+                            <tbody id="lista-clientes"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section id="sec-os" class="page-section">
+                    <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+                        <h1 class="text-2xl font-black uppercase italic w-full">Ordens de Serviço</h1>
+                        <button class="btn btn-fix px-8" onclick="prepararNovaOS()">+ ABRIR NOVA O.S</button>
+                    </div>
+                    <div class="bg-white rounded-2xl shadow-xl border overflow-x-auto">
+                        <table class="table w-full">
+                            <thead><tr class="bg-slate-900 text-[#b3f24d] font-black italic"><th>Nº</th><th>CLIENTE</th><th>EQUIPAMENTO</th><th>STATUS</th><th class="text-center">DOCUMENTOS / AÇÕES</th></tr></thead>
+                            <tbody id="lista-os"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section id="sec-produtos" class="page-section">
+                    <div class="flex justify-between items-center mb-8">
+                        <h1 class="text-2xl font-black uppercase italic">Estoque</h1>
+                        <button class="btn btn-fix px-8" onclick="prepararNovoProduto()">+ ADICIONAR ITEM</button>
+                    </div>
+                    <div class="bg-white rounded-2xl shadow-xl border overflow-x-auto">
+                        <table class="table w-full">
+                            <thead><tr class="bg-slate-900 text-[#b3f24d] font-black italic"><th>CÓD</th><th>DESCRIÇÃO</th><th>MARCA</th><th>VALOR VENDA</th><th>QTD</th><th class="text-center">AÇÕES</th></tr></thead>
+                            <tbody id="lista-produtos"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section id="sec-financeiro" class="page-section">
+                    <div class="flex justify-between items-center mb-8">
+                        <h1 class="text-2xl font-black uppercase italic text-slate-800">Fluxo de Caixa</h1>
+                        <div class="flex gap-2">
+                            <button class="btn bg-red-500 text-white border-none font-black" onclick="abrirModalFin('Saída')">- SAÍDA</button>
+                            <button class="btn bg-green-500 text-white border-none font-black" onclick="abrirModalFin('Entrada')">+ ENTRADA</button>
+                        </div>
+                    </div>
+                    <div class="mb-6 p-6 bg-slate-900 text-white border-l-8 border-[#b3f24d] rounded-xl italic font-black text-2xl shadow-lg">
+                        SALDO TOTAL: R$ <span id="valor-saldo">0,00</span>
+                    </div>
+                    <div class="bg-white rounded-2xl shadow-xl border overflow-x-auto">
+                        <table class="table w-full">
+                            <thead><tr class="bg-slate-900 text-[#b3f24d] font-black italic"><th>DATA</th><th>MOVIMENTAÇÃO</th><th>VALOR</th><th>CATEGORIA</th><th class="text-center">AÇÕES</th></tr></thead>
+                            <tbody id="lista-financeiro"></tbody>
+                        </table>
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <aside class="drawer-side z-20">
+            <label for="my-drawer" class="drawer-overlay"></label>
+            <div class="sidebar-bg w-72 min-h-full flex flex-col text-white">
+                <div class="p-10 border-b border-slate-800 text-center">
+                    <div class="bg-[#b3f24d] text-slate-900 font-black text-4xl italic p-4 rounded-2xl shadow-lg">FIX</div>
+                    <p class="text-[10px] mt-4 font-bold opacity-70 uppercase tracking-[4px] text-[#b3f24d]">EletronicFix PRO</p>
+                </div>
+                <ul class="menu p-6 gap-3 font-bold mt-4 italic uppercase">
+                    <li><a href="#" onclick="switchPage('sec-dash')" id="nav-dash" class="sidebar-active">📊 Dashboard</a></li>
+                    <li><a href="#" onclick="switchPage('sec-clientes')" id="nav-clientes">👥 Clientes</a></li>
+                    <li><a href="#" onclick="switchPage('sec-os')" id="nav-os">🛠️ O.S</a></li>
+                    <li><a href="#" onclick="switchPage('sec-produtos')" id="nav-produtos">📦 Estoque</a></li>
+                    <li><a href="#" onclick="switchPage('sec-financeiro')" id="nav-financeiro">💰 Financeiro</a></li>
+                </ul>
+            </div>
+        </aside>
+    </div>
+
+    <dialog id="modal_cliente" class="modal">
+        <div class="modal-box w-11/12 max-w-4xl bg-white p-0 border-t-8 border-[#b3f24d]">
+            <div class="p-6 border-b flex justify-between items-center bg-slate-50">
+                <h3 class="font-black text-2xl uppercase italic">Cadastro de Cliente</h3>
+                <button class="btn btn-sm btn-circle btn-ghost" onclick="modal_cliente.close()">✕</button>
+            </div>
+            <form id="form-cliente" onsubmit="salvarCliente(event)" class="p-8 grid grid-cols-1 md:grid-cols-3 gap-4">
+                <input type="hidden" id="c-id">
+                <div class="col-span-2"><label class="label text-xs font-bold uppercase">Nome Completo</label><input type="text" id="c-nome" class="input input-bordered w-full font-bold" required /></div>
+                <div><label class="label text-xs font-bold uppercase">WhatsApp</label><input type="text" id="c-whatsapp" class="input input-bordered w-full" oninput="maskWhatsApp(this)" /></div>
+                <input type="text" id="c-cpf" placeholder="CPF / CNPJ" class="input input-bordered w-full" oninput="maskCPF(this)" />
+                <input type="email" id="c-email" placeholder="E-mail" class="input input-bordered w-full col-span-2" />
+                <div class="col-span-full border-b mt-4 font-black text-xs uppercase text-orange-500 italic">Endereço</div>
+                <input type="text" id="c-cep" placeholder="CEP" class="input input-bordered w-full font-bold" onblur="buscarCep(this.value)" oninput="maskCEP(this)" />
+                <input type="text" id="c-cidade" placeholder="Cidade" class="input input-bordered w-full" />
+                <input type="text" id="c-rua" placeholder="Rua / Avenida" class="input input-bordered w-full col-span-2" />
+                <div class="modal-action col-span-full border-t pt-4"><button type="submit" class="btn btn-fix px-12 uppercase italic">Salvar Cliente</button></div>
+            </form>
+        </div>
+    </dialog>
+
+    <dialog id="modal_os" class="modal">
+        <div class="modal-box w-11/12 max-w-2xl bg-white p-0 border-t-8 border-[#b3f24d]">
+            <div class="p-6 border-b flex justify-between items-center bg-slate-50"><h3 class="font-black text-2xl uppercase italic">Nova Ordem de Serviço</h3><button class="btn btn-sm btn-circle btn-ghost" onclick="modal_os.close()">✕</button></div>
+            <form id="form-os" onsubmit="salvarOS(event)" class="p-8 space-y-4">
+                <input type="hidden" id="os-id">
+                <label class="label font-bold text-xs uppercase">Selecione o Cliente</label><select id="os-cliente" class="select select-bordered w-full font-bold" required></select>
+                <label class="label font-bold text-xs uppercase">Aparelho / Modelo</label><input type="text" id="os-equipamento" class="input input-bordered w-full font-bold" required />
+                <label class="label font-bold text-xs uppercase">Defeito</label><textarea id="os-defeito" class="textarea textarea-bordered w-full h-20" required></textarea>
+                <label class="label font-bold text-xs uppercase">Serviço/Peças</label><textarea id="os-servico-realizado" class="textarea textarea-bordered w-full h-20"></textarea>
+                <div class="grid grid-cols-2 gap-4">
+                    <div><label class="label font-bold text-xs uppercase">Valor Total R$</label><input type="number" id="os-valor" step="0.01" class="input input-bordered w-full font-black text-xl" /></div>
+                    <div><label class="label font-bold text-xs uppercase">Status</label><select id="os-status-form" class="select select-bordered w-full font-bold"><option value="Aberta">Aberta</option><option value="Finalizada">Finalizada</option></select></div>
+                </div>
+                <div class="modal-action border-t pt-4"><button type="submit" class="btn btn-fix px-12 uppercase italic">Gravar O.S</button></div>
+            </form>
+        </div>
+    </dialog>
+
+    <dialog id="modal_produto" class="modal">
+        <div class="modal-box bg-white p-0 border-t-8 border-[#b3f24d] text-slate-800">
+            <div class="p-6 border-b flex justify-between items-center bg-slate-50"><h3 class="font-black text-xl uppercase italic">Cadastro de Item</h3><button class="btn btn-sm btn-circle btn-ghost" onclick="modal_produto.close()">✕</button></div>
+            <form id="form-produto" onsubmit="salvarProduto(event)" class="p-8 space-y-4">
+                <input type="hidden" id="p-id">
+                <input type="text" id="p-nome" placeholder="Descrição do Produto *" class="input input-bordered w-full font-bold" required />
+                <div class="grid grid-cols-2 gap-4">
+                    <input type="text" id="p-marca" placeholder="Marca" class="input input-bordered w-full" />
+                    <input type="text" id="p-cat" placeholder="Categoria" class="input input-bordered w-full" />
+                </div>
+                <div class="grid grid-cols-3 gap-4">
+                    <input type="number" id="p-custo" step="0.01" placeholder="Custo R$" class="input input-bordered w-full" />
+                    <input type="number" id="p-venda" step="0.01" placeholder="Venda R$" class="input input-bordered w-full font-black" />
+                    <input type="number" id="p-estoque" placeholder="Qtd" class="input input-bordered w-full font-black" />
+                </div>
+                <div class="modal-action border-t pt-4"><button type="submit" class="btn btn-fix px-10 uppercase italic">Salvar no Banco</button></div>
+            </form>
+        </div>
+    </dialog>
+
+    <dialog id="modal_financeiro" class="modal">
+        <div class="modal-box p-0 overflow-hidden shadow-2xl border-t-8 border-slate-900">
+            <div id="fin-header" class="p-8 text-white"><div class="flex justify-between items-center"><h3 id="fin-titulo" class="text-3xl font-black italic uppercase">Lançamento</h3><button class="btn btn-sm btn-circle btn-ghost" onclick="modal_financeiro.close()">✕</button></div></div>
+            <form id="form-financeiro" onsubmit="salvarFinanceiro(event)" class="p-8 space-y-4 bg-white">
+                <input type="hidden" id="fin-tipo">
+                <input type="text" id="fin-cat" placeholder="Categoria (Ex: Peças, Aluguel)" class="input input-bordered w-full font-bold" required />
+                <input type="number" id="fin-valor" step="0.01" class="input input-bordered w-full font-black text-2xl" placeholder="R$ 0,00" required />
+                <textarea id="fin-desc" class="textarea textarea-bordered w-full" placeholder="Detalhes"></textarea>
+                <div class="modal-action border-t pt-4 px-8 pb-8"><button type="submit" class="btn bg-slate-900 text-white font-black px-12 uppercase italic">Confirmar Movimentação</button></div>
+            </form>
+        </div>
+    </dialog>
+
+    <script>
+        const SUPABASE_URL = 'https://tiwolqggaatrrpuahsvu.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_ro9Yx3P9H-nM9Vgt0lA6eg_Eoo_1Qqq';
+        const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        window.onload = () => atualizarDados();
+
+        function switchPage(p) {
+            document.querySelectorAll('.page-section').forEach(s => s.classList.remove('active'));
+            document.getElementById(p).classList.add('active');
+            document.querySelectorAll('.sidebar-active').forEach(a => a.classList.remove('sidebar-active'));
+            const n = 'nav-' + p.split('-')[1];
+            if(document.getElementById(n)) document.getElementById(n).classList.add('sidebar-active');
+            atualizarDados();
+            if(window.innerWidth < 1024) document.getElementById('my-drawer').checked = false;
+        }
+
+        async function atualizarDados() {
+            const { count: a } = await _supabase.from('ordens_servico').select('*', { count: 'exact', head: true }).eq('status', 'Aberta');
+            const { count: f } = await _supabase.from('ordens_servico').select('*', { count: 'exact', head: true }).eq('status', 'Finalizada');
+            document.getElementById('dash-abertas').innerText = a || 0;
+            document.getElementById('dash-finalizadas').innerText = f || 0;
+            carregarClientes(); carregarOS(); carregarProdutos(); carregarFinanceiro();
+        }
+
+        async function carregarClientes() {
+            const { data: c } = await _supabase.from('clientes').select('*').order('nome');
+            const l = document.getElementById('lista-clientes'); l.innerHTML = '';
+            c?.forEach(x => { l.innerHTML += `<tr><td>#${x.id}</td><td class="font-bold uppercase italic">${x.nome}</td><td>${x.whatsapp || '-'}</td><td class="text-center flex gap-1 justify-center"><button onclick="abrirEdicaoCliente(${x.id})" class="btn btn-xs uppercase font-black bg-slate-100 border-none">Editar</button><button onclick="excluirCliente(${x.id})" class="btn btn-xs btn-error text-white font-black italic">X</button></td></tr>`; });
+            const s = document.getElementById('os-cliente'); s.innerHTML = '<option value="">Selecionar Cliente...</option>';
+            c?.forEach(x => s.innerHTML += `<option value="${x.id}">${x.nome}</option>`);
+        }
+
+        function prepararNovoCliente() { document.getElementById('form-cliente').reset(); document.getElementById('c-id').value = ""; modal_cliente.showModal(); }
+        async function salvarCliente(e) {
+            e.preventDefault();
+            const id = document.getElementById('c-id').value;
+            const p = { nome: document.getElementById('c-nome').value, whatsapp: document.getElementById('c-whatsapp').value, cpf_cnpj: document.getElementById('c-cpf').value, email: document.getElementById('c-email').value, cep: document.getElementById('c-cep').value, cidade: document.getElementById('c-cidade').value, rua: document.getElementById('c-rua').value };
+            if(id) await _supabase.from('clientes').update(p).eq('id', id); else await _supabase.from('clientes').insert([p]);
+            modal_cliente.close(); atualizarDados();
+        }
+        async function excluirCliente(id) { if(confirm('Excluir cliente?')) { await _supabase.from('clientes').delete().eq('id', id); atualizarDados(); } }
+        async function buscarCep(cep) {
+            const r = await fetch(`https://viacep.com.br/ws/${cep.replace(/\D/g,'')}/json/`);
+            const d = await r.json(); if(!d.erro) { document.getElementById('c-rua').value = d.logradouro; document.getElementById('c-cidade').value = d.localidade; }
+        }
+
+        async function carregarProdutos() {
+            const { data: p } = await _supabase.from('produtos').select('*').order('nome');
+            const l = document.getElementById('lista-produtos'); l.innerHTML = '';
+            p?.forEach(x => { l.innerHTML += `<tr><td class="text-slate-400 font-bold">#${x.id}</td><td class="font-bold uppercase italic text-slate-700">${x.nome}</td><td>${x.marca || '-'}</td><td class="font-black italic text-green-600">R$ ${x.preco_venda || 0}</td><td class="font-black text-slate-900">${x.estoque}</td><td class="text-center flex gap-1 justify-center"><button onclick="abrirEdicaoProduto(${x.id})" class="btn btn-xs uppercase font-black bg-slate-100 border-none">Editar</button><button onclick="excluirProduto(${x.id})" class="btn btn-xs btn-error text-white font-black italic">X</button></td></tr>`; });
+        }
+        function prepararNovoProduto() { document.getElementById('form-produto').reset(); document.getElementById('p-id').value = ""; modal_produto.showModal(); }
+        async function salvarProduto(e) {
+            e.preventDefault();
+            const id = document.getElementById('p-id').value;
+            const p = { nome: document.getElementById('p-nome').value, marca: document.getElementById('p-marca').value, categoria: document.getElementById('p-cat').value, preco_custo: parseFloat(document.getElementById('p-custo').value || 0), preco_venda: parseFloat(document.getElementById('p-venda').value || 0), estoque: parseInt(document.getElementById('p-estoque').value || 0) };
+            if(id) await _supabase.from('produtos').update(p).eq('id', id); else await _supabase.from('produtos').insert([p]);
+            modal_produto.close(); atualizarDados();
+        }
+        async function excluirProduto(id) { if(confirm('Excluir produto?')) { await _supabase.from('produtos').delete().eq('id', id); atualizarDados(); } }
+
+        async function carregarOS() {
+            const { data: os } = await _supabase.from('ordens_servico').select('*, clientes(nome)').order('id', {ascending: false});
+            const l = document.getElementById('lista-os'); l.innerHTML = '';
+            os?.forEach(x => {
+                const c = x.status === 'Aberta' ? 'text-orange-600' : 'text-green-600';
+                l.innerHTML += `<tr><td class="font-bold text-slate-400">#${x.id}</td><td class="uppercase font-black text-slate-700">${x.clientes ? x.clientes.nome : 'N/A'}</td><td>${x.equipamento}</td><td class="${c} font-black uppercase italic">${x.status}</td><td class="text-center flex gap-1 justify-center">
+                    <button onclick="imprimirOS(${x.id})" class="btn btn-xs btn-fix px-2 italic">📄 O.S</button>
+                    <button onclick="imprimirGarantia(${x.id})" class="btn btn-xs bg-slate-900 text-white border-none italic">🛡️ GARANTIA</button>
+                    <button onclick="abrirEdicaoOS(${x.id})" class="btn btn-xs uppercase font-black italic">Editar</button>
+                    <button onclick="excluirOS(${x.id})" class="btn btn-xs btn-error text-white font-black italic">X</button>
+                </td></tr>`;
+            });
+        }
+        function prepararNovaOS() { document.getElementById('form-os').reset(); document.getElementById('os-id').value = ""; modal_os.showModal(); }
+        async function salvarOS(e) {
+            e.preventDefault();
+            const id = document.getElementById('os-id').value;
+            const p = { cliente_id: parseInt(document.getElementById('os-cliente').value), equipamento: document.getElementById('os-equipamento').value, defeito_relatado: document.getElementById('os-defeito').value, servico_realizado: document.getElementById('os-servico-realizado').value || "", valor_total: parseFloat(document.getElementById('os-valor').value || 0), status: document.getElementById('os-status-form').value };
+            if(id) await _supabase.from('ordens_servico').update(p).eq('id', id); else await _supabase.from('ordens_servico').insert([p]);
+            modal_os.close(); atualizarDados();
+        }
+        async function excluirOS(id) { if(confirm('Excluir O.S?')) { await _supabase.from('ordens_servico').delete().eq('id', id); atualizarDados(); } }
+
+        // --- GERAÇÃO DE PDFS PROFISSIONAIS ---
+        async function imprimirOS(id) {
+            const { data: os } = await _supabase.from('ordens_servico').select('*, clientes(*)').eq('id', id).single();
+            const { jsPDF } = window.jspdf; const doc = new jsPDF();
+            
+            // Layout Profissional
+            doc.setFillColor(15, 23, 42); doc.rect(0, 0, 210, 40, 'F'); // Cabeçalho Escuro
+            doc.setTextColor(179, 242, 77); doc.setFontSize(28); doc.setFont("helvetica", "bold"); doc.text("ELETRONICFIX", 15, 25);
+            doc.setTextColor(255, 255, 255); doc.setFontSize(10); doc.text("SISTEMA DE GESTÃO - ORDEM DE SERVIÇO", 15, 33);
+            
+            doc.setTextColor(15, 23, 42); doc.setFontSize(12); doc.text(`O.S Nº: #${os.id}`, 160, 25);
+            doc.text(`DATA: ${new Date().toLocaleDateString()}`, 160, 32);
+
+            doc.setFillColor(179, 242, 77); doc.rect(10, 50, 190, 8, 'F'); // Barra Verde
+            doc.setFont("helvetica", "bold"); doc.text("DADOS DO CLIENTE", 15, 56);
+            doc.setFont("helvetica", "normal"); doc.text(`NOME: ${os.clientes.nome.toUpperCase()}`, 15, 65);
+            doc.text(`WHATSAPP: ${os.clientes.whatsapp || '-'}`, 15, 72);
+            doc.text(`ENDEREÇO: ${os.clientes.rua || '-'}, ${os.clientes.cidade || '-'}`, 15, 79);
+
+            doc.setFillColor(179, 242, 77); doc.rect(10, 90, 190, 8, 'F');
+            doc.setFont("helvetica", "bold"); doc.text("DETALHES TÉCNICOS", 15, 96);
+            doc.setFont("helvetica", "normal"); doc.text(`EQUIPAMENTO: ${os.equipamento.toUpperCase()}`, 15, 105);
+            doc.text(`DEFEITO: ${os.defeito_relatado}`, 15, 112);
+            
+            doc.setFont("helvetica", "bold"); doc.text("SERVIÇO REALIZADO / PEÇAS:", 15, 125);
+            doc.setFont("helvetica", "normal"); doc.text(`${os.servico_realizado || 'Aguardando diagnóstico'}`, 15, 132);
+
+            doc.setFontSize(16); doc.setFont("helvetica", "bold"); 
+            doc.text(`TOTAL A PAGAR: R$ ${os.valor_total.toFixed(2)}`, 130, 160);
+
+            doc.save(`OS_${os.id}_EletronicFix.pdf`);
+        }
+
+        async function imprimirGarantia(id) {
+            const { data: os } = await _supabase.from('ordens_servico').select('*, clientes(*)').eq('id', id).single();
+            const { jsPDF } = window.jspdf; const doc = new jsPDF();
+            
+            // Layout Garantia
+            doc.setFillColor(179, 242, 77); doc.rect(0, 0, 210, 40, 'F'); // Cabeçalho Verde
+            doc.setTextColor(15, 23, 42); doc.setFontSize(28); doc.setFont("helvetica", "bold"); doc.text("ELETRONICFIX", 15, 25);
+            doc.setFontSize(12); doc.text("TERMO DE GARANTIA E ASSISTÊNCIA TÉCNICA", 15, 33);
+            
+            doc.setFontSize(12); doc.text(`CERTIFICADO Nº: #${os.id}`, 15, 60);
+            doc.text(`CLIENTE: ${os.clientes.nome.toUpperCase()}`, 15, 70);
+            doc.text(`EQUIPAMENTO: ${os.equipamento.toUpperCase()}`, 15, 80);
+            doc.text(`VALOR: R$ ${os.valor_total.toFixed(2)}`, 15, 90);
+
+            doc.setFillColor(240, 240, 240); doc.rect(10, 105, 190, 60, 'F');
+            doc.setFontSize(10); doc.setFont("helvetica", "bold"); doc.text("CONDIÇÕES GERAIS DE GARANTIA (90 DIAS):", 15, 115);
+            doc.setFont("helvetica", "normal");
+            const termo = "1. Esta garantia cobre exclusivamente defeitos de mao de obra e pecas substituidas listadas na O.S acima.\n2. A garantia perde a validade se o selo de seguranca for removido ou violado.\n3. Nao cobrimos danos causados por quedas, umidade, descarga eletrica ou mau uso.\n4. O prazo de garantia e de 90 dias a contar da data de entrega do equipamento.";
+            doc.text(termo, 15, 125, {maxWidth: 180});
+
+            doc.line(40, 240, 170, 240); doc.text("ASSINATURA DO RESPONSÁVEL", 75, 245);
+            doc.save(`GARANTIA_${os.id}_EletronicFix.pdf`);
+        }
+
+        async function carregarFinanceiro() {
+            const { data: f } = await _supabase.from('financeiro').select('*').order('id', {ascending: false});
+            const l = document.getElementById('lista-financeiro'); let saldo = 0; l.innerHTML = '';
+            f?.forEach(x => {
+                const c = x.tipo === 'Entrada' ? 'text-green-600' : 'text-red-600';
+                saldo += x.tipo === 'Entrada' ? x.valor : -x.valor;
+                l.innerHTML += `<tr><td>${new Date(x.data).toLocaleDateString()}</td><td class="${c} font-black italic uppercase">${x.tipo}</td><td class="${c} font-bold text-lg italic">R$ ${x.valor.toFixed(2)}</td><td>${x.categoria}</td><td class="text-center"><button onclick="excluirFin(${x.id})" class="btn btn-xs btn-error text-white font-black">X</button></td></tr>`;
+            });
+            document.getElementById('valor-saldo').innerText = saldo.toLocaleString('pt-BR', {minimumFractionDigits: 2});
+        }
+        async function excluirFin(id) { if(confirm('Excluir?')) { await _supabase.from('financeiro').delete().eq('id', id); atualizarDados(); } }
+        function maskWhatsApp(v) { v.value = v.value.replace(/\D/g, "").replace(/^(\d{2})(\d)/g, "($1) $2").replace(/(\d{5})(\d)/, "$1-$2"); }
+        function maskCPF(v) { v.value = v.value.replace(/\D/g, "").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2"); }
+        function maskCEP(v) { v.value = v.value.replace(/\D/g, "").replace(/^(\d{5})(\d)/, "$1-$2"); }
+    </script>
+</body>
+</html>
